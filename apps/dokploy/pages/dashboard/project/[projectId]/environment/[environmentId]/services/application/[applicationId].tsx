@@ -22,6 +22,7 @@ import { ShowResources } from "@/components/dashboard/application/advanced/show-
 import { ShowTraefikConfig } from "@/components/dashboard/application/advanced/traefik/show-traefik-config";
 import { ShowVolumes } from "@/components/dashboard/application/advanced/volumes/show-volumes";
 import { ShowDeployments } from "@/components/dashboard/application/deployments/show-deployments";
+import { ShowHuggingFace } from "@/components/dashboard/application/hugging-face/show";
 import { ShowDomains } from "@/components/dashboard/application/domains/show-domains";
 import { ShowEnvironment } from "@/components/dashboard/application/environment/show";
 import { ShowGeneralApplication } from "@/components/dashboard/application/general/show";
@@ -64,6 +65,7 @@ type TabState =
 	| "domains"
 	| "monitoring"
 	| "preview-deployments"
+	| "hugging-face"
 	| "volume-backups";
 
 const Service = (
@@ -243,6 +245,9 @@ const Service = (
 											<TabsTrigger value="preview-deployments">
 												Preview Deployments
 											</TabsTrigger>
+											<TabsTrigger value="hugging-face">
+												Hugging Face
+											</TabsTrigger>
 											<TabsTrigger value="schedules">Schedules</TabsTrigger>
 											<TabsTrigger value="volume-backups">
 												Volume Backups
@@ -352,6 +357,11 @@ const Service = (
 									<TabsContent value="preview-deployments" className="w-full">
 										<div className="flex flex-col gap-4 pt-2.5">
 											<ShowPreviewDeployments applicationId={applicationId} />
+										</div>
+									</TabsContent>
+									<TabsContent value="hugging-face" className="w-full">
+										<div className="flex flex-col gap-4 pt-2.5">
+											<ShowHuggingFace applicationId={applicationId} />
 										</div>
 									</TabsContent>
 									<TabsContent value="domains" className="w-full">

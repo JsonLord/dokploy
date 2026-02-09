@@ -19,6 +19,7 @@ import {
 	removeTraefikConfig,
 	startService,
 	startServiceRemote,
+	stopHFLogStream,
 	stopService,
 	stopServiceRemote,
 	unzipDrop,
@@ -54,6 +55,7 @@ import {
 	apiSaveGithubProvider,
 	apiSaveGitlabProvider,
 	apiSaveGitProvider,
+	apiSaveHuggingFaceConfig,
 	apiUpdateApplication,
 	applications,
 } from "@/server/db/schema";
@@ -380,6 +382,34 @@ export const applicationRouter = createTRPCRouter({
 				buildSecrets: input.buildSecrets,
 				createEnvFile: input.createEnvFile,
 			});
+			return true;
+		}),
+	saveHuggingFaceConfig: protectedProcedure
+		.input(apiSaveHuggingFaceConfig)
+		.mutation(async ({ input, ctx }) => {
+			const application = await findApplicationById(input.applicationId);
+			if (
+				application.environment.project.organizationId !==
+				ctx.session.activeOrganizationId
+			) {
+				throw new TRPCError({
+					code: "UNAUTHORIZED",
+					message: "You are not authorized to save this hugging face config",
+				});
+			}
+			await updateApplication(input.applicationId, {
+				hfToken: input.hfToken,
+				hfSpaceName: input.hfSpaceName,
+				hfSpaceOwner: input.hfSpaceOwner,
+				hfDeploymentEnabled: input.hfDeploymentEnabled,
+				selfHealingEnabled: input.selfHealingEnabled,
+				julesApiKey: input.julesApiKey,
+				maxSelfHealingRetries: input.maxSelfHealingRetries,
+			});
+
+			if (!input.hfDeploymentEnabled) {
+				stopHFLogStream(input.applicationId);
+			}
 			return true;
 		}),
 	saveBuildType: protectedProcedure
