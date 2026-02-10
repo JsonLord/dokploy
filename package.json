@@ -16,7 +16,7 @@
 		"server:build": "pnpm --filter=server run build",
 		"docker:build:canary": "./apps/dokploy/docker/build.sh canary",
 		"typecheck": "pnpm -r run typecheck",
-		"build": "pnpm -r run build",
+		"build": "BUILDING=true pnpm -r run build",
 		"format-and-lint": "biome check .",
 		"check": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
 		"format-and-lint:fix": "biome check . --write",

@@ -19,6 +19,10 @@ const nextConfig = {
 		locales: ["en"],
 		defaultLocale: "en",
 	},
+	experimental: {
+		workerThreads: false,
+		cpus: 1,
+	},
 	async headers() {
 		return [
 			{

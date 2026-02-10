@@ -19,7 +19,11 @@ export const startHFLogStream = async (applicationId: string) => {
 		where: eq(applications.applicationId, applicationId),
 	});
 
-	if (!application || !application.hfDeploymentEnabled || !application.hfToken) {
+	if (
+		!application ||
+		!application.hfDeploymentEnabled ||
+		!application.hfToken
+	) {
 		return;
 	}
 
@@ -28,7 +32,6 @@ export const startHFLogStream = async (applicationId: string) => {
 
 	const spaceId = `${application.hfSpaceOwner}/${application.hfSpaceName}`;
 	const token = application.hfToken;
-	const url = `https://huggingface.co/api/spaces/${spaceId}/logs/run`;
 
 	logger.info(`Starting HF log stream for ${spaceId}`);
 
@@ -36,57 +39,69 @@ export const startHFLogStream = async (applicationId: string) => {
 	activeLogStreams.set(applicationId, controller);
 
 	try {
+		// First, check build logs
+		await streamLogs(applicationId, spaceId, token, "build", controller.signal);
+		// Then, check run logs
+		await streamLogs(applicationId, spaceId, token, "run", controller.signal);
+	} catch (error) {
+		if (!(error instanceof Error && error.name === "AbortError")) {
+			logger.error(
+				`Failed to start HF Log Stream for ${spaceId}: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+	}
+};
+
+const streamLogs = async (
+	applicationId: string,
+	spaceId: string,
+	token: string,
+	type: "build" | "run",
+	signal: AbortSignal,
+) => {
+	const url = `https://huggingface.co/api/spaces/${spaceId}/logs/${type}`;
+
+	try {
 		const response = await fetch(url, {
 			headers: {
 				Authorization: `Bearer ${token}`,
 				Accept: "text/event-stream",
 			},
-			signal: controller.signal,
+			signal,
 		});
 
 		if (!response.body) {
-			throw new Error("No response body");
+			throw new Error(`No response body for ${type} logs`);
 		}
 
 		const reader = response.body.getReader();
 		const decoder = new TextDecoder();
 		let buffer = "";
 
-		// Non-blocking loop
-		(async () => {
-			try {
-				while (true) {
-					const { done, value } = await reader.read();
-					if (done) break;
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
 
-					buffer += decoder.decode(value, { stream: true });
-					const lines = buffer.split("\n");
-					buffer = lines.pop() || "";
+			buffer += decoder.decode(value, { stream: true });
+			const lines = buffer.split("\n");
+			buffer = lines.pop() || "";
 
-					for (const line of lines) {
-						if (line.startsWith("data: ")) {
-							const logContent = line.slice(6);
-							await handleHFLog(applicationId, logContent);
-						}
+			for (const line of lines) {
+				if (line.startsWith("data: ")) {
+					const logContent = line.slice(6);
+					await handleHFLog(applicationId, logContent);
+
+					// If we are in build logs and see success, we might want to break and move to run logs
+					if (type === "build" && logContent.includes("Pushing image")) {
+						reader.cancel();
+						return;
 					}
 				}
-			} catch (err) {
-				if (err instanceof Error && err.name === "AbortError") {
-					// Expected when controller.abort() is called
-					return;
-				}
-				throw err;
-			} finally {
-				activeLogStreams.delete(applicationId);
 			}
-		})().catch((err) => {
-			if (!(err instanceof Error && err.name === "AbortError")) {
-				logger.error(`HF Log Stream error for ${spaceId}: ${err.message}`);
-			}
-		});
+		}
 	} catch (error) {
 		if (!(error instanceof Error && error.name === "AbortError")) {
-			logger.error(`Failed to start HF Log Stream for ${spaceId}: ${error instanceof Error ? error.message : String(error)}`);
+			throw error;
 		}
 	}
 };
@@ -97,9 +112,10 @@ const handleHFLog = async (applicationId: string, logContent: string) => {
 	const hasError = errorPatterns.some((pattern) => pattern.test(logContent));
 
 	if (hasError) {
-		logger.warn(`Error detected in HF logs for app ${applicationId}: ${logContent}`);
+		logger.warn(
+			`Error detected in HF logs for app ${applicationId}: ${logContent}`,
+		);
 		// Trigger self-healing if enabled
-		// We'll implement this in the next step
 		await triggerSelfHealing(applicationId, logContent);
 	}
 };
@@ -127,7 +143,9 @@ const triggerSelfHealing = async (applicationId: string, errorLog: string) => {
 
 	selfHealingRetries.set(applicationId, retries + 1);
 
-	logger.info(`Triggering self-healing for app ${applicationId} (Attempt ${retries + 1})`);
+	logger.info(
+		`Triggering self-healing for app ${applicationId} (Attempt ${retries + 1})`,
+	);
 
 	try {
 		const repo = application.repository; // e.g. "user/repo"
@@ -156,6 +174,8 @@ const triggerSelfHealing = async (applicationId: string, errorLog: string) => {
 
 		logger.info(`Self-healing session created for app ${applicationId}`);
 	} catch (error) {
-		logger.error(`Self-healing failed for app ${applicationId}: ${error instanceof Error ? error.message : String(error)}`);
+		logger.error(
+			`Self-healing failed for app ${applicationId}: ${error instanceof Error ? error.message : String(error)}`,
+		);
 	}
 };
