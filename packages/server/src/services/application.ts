@@ -23,6 +23,11 @@ import {
 	cloneGitRepository,
 	getGitCommitInfo,
 } from "@dokploy/server/utils/providers/git";
+import {
+	generateHuggingFaceArtifacts,
+	pushToHuggingFace,
+} from "@dokploy/server/utils/builders/huggingface";
+import { startHFLogStream } from "./huggingface-logs";
 import { cloneGiteaRepository } from "@dokploy/server/utils/providers/gitea";
 import { cloneGithubRepository } from "@dokploy/server/utils/providers/github";
 import { cloneGitlabRepository } from "@dokploy/server/utils/providers/gitlab";
@@ -205,6 +210,13 @@ export const deployApplication = async ({
 		command += await getBuildCommand(application);
 
 		const commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
+
+		if (application.hfDeploymentEnabled) {
+			await generateHuggingFaceArtifacts(application);
+			await pushToHuggingFace(application, deployment.logPath);
+			startHFLogStream(application.applicationId);
+		}
+
 		if (serverId) {
 			await execAsyncRemote(serverId, commandWithLog);
 		} else {
@@ -297,6 +309,12 @@ export const rebuildApplication = async ({
 		// Check case for docker only
 		command += await getBuildCommand(application);
 		const commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
+
+		if (application.hfDeploymentEnabled) {
+			await generateHuggingFaceArtifacts(application);
+			await pushToHuggingFace(application, deployment.logPath);
+			startHFLogStream(application.applicationId);
+		}
 		if (serverId) {
 			await execAsyncRemote(serverId, commandWithLog);
 		} else {

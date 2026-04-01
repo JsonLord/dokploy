@@ -118,6 +118,9 @@ export const getDokployUrl = async () => {
 };
 
 export const getTrustedOrigins = async () => {
+	if (process.env.BUILDING === "true") {
+		return [];
+	}
 	const members = await db.query.member.findMany({
 		where: eq(member.role, "owner"),
 		with: {

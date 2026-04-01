@@ -22,6 +22,7 @@ export * from "./services/git-provider";
 export * from "./services/gitea";
 export * from "./services/github";
 export * from "./services/gitlab";
+export * from "./services/huggingface-logs";
 export * from "./services/mariadb";
 export * from "./services/mongo";
 export * from "./services/mount";

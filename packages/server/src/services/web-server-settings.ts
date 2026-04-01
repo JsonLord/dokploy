@@ -6,6 +6,9 @@ import { eq } from "drizzle-orm";
  * Get the web server settings (singleton - only one row should exist)
  */
 export const getWebServerSettings = async () => {
+	if (process.env.BUILDING === "true") {
+		return { serverIp: "", host: "" } as any;
+	}
 	const settings = await db.query.webServerSettings.findFirst({
 		orderBy: (settings, { asc }) => [asc(settings.createdAt)],
 	});

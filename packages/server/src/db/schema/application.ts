@@ -158,6 +158,14 @@ export const applications = pgTable("application", {
 		},
 	),
 	enableSubmodules: boolean("enableSubmodules").notNull().default(false),
+	// Hugging Face
+	hfToken: text("hfToken"),
+	hfSpaceName: text("hfSpaceName"),
+	hfSpaceOwner: text("hfSpaceOwner"),
+	hfDeploymentEnabled: boolean("hfDeploymentEnabled").default(false),
+	selfHealingEnabled: boolean("selfHealingEnabled").default(false),
+	julesApiKey: text("julesApiKey"),
+	maxSelfHealingRetries: integer("maxSelfHealingRetries").default(3),
 	dockerfile: text("dockerfile"),
 	dockerContextPath: text("dockerContextPath"),
 	dockerBuildStage: text("dockerBuildStage"),
@@ -324,6 +332,13 @@ const createSchema = createInsertSchema(applications, {
 	customGitBranch: z.string().optional(),
 	customGitBuildPath: z.string().optional(),
 	customGitUrl: z.string().optional(),
+	hfToken: z.string().optional(),
+	hfSpaceName: z.string().optional(),
+	hfSpaceOwner: z.string().optional(),
+	hfDeploymentEnabled: z.boolean().optional(),
+	selfHealingEnabled: z.boolean().optional(),
+	julesApiKey: z.string().optional(),
+	maxSelfHealingRetries: z.number().optional(),
 	buildPath: z.string().optional(),
 	environmentId: z.string(),
 	sourceType: z
@@ -507,6 +522,19 @@ export const apiSaveGitProvider = createSchema
 			customGitSSHKeyId: true,
 		}),
 	);
+
+export const apiSaveHuggingFaceConfig = createSchema
+	.pick({
+		applicationId: true,
+		hfToken: true,
+		hfSpaceName: true,
+		hfSpaceOwner: true,
+		hfDeploymentEnabled: true,
+		selfHealingEnabled: true,
+		julesApiKey: true,
+		maxSelfHealingRetries: true,
+	})
+	.required();
 
 export const apiSaveEnvironmentVariables = createSchema
 	.pick({
